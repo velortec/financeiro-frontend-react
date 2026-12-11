@@ -11,7 +11,7 @@ type Kind = 'payable' | 'receivable';
 const path = (kind: Kind) => kind === 'payable' ? '/parcelamentos-pagar' : '/parcelamentos-receber';
 
 export function InstallmentForm({ kind, onClose }: { kind: Kind; onClose: () => void }) {
-  const refs = useFinancialReferences();
+  const refs = useFinancialReferences(undefined, false);
   const mutation = useFinanceMutation<Parcelamento, Record<string, unknown>>('create', path(kind));
   const [mode, setMode] = useState<'AUTOMATICO' | 'PERSONALIZADO'>('AUTOMATICO');
   const [count, setCount] = useState(2); const [error, setError] = useState('');

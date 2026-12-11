@@ -22,8 +22,12 @@ export function FinanceiroContextNavigation({ permissions, basePath }: { permiss
   const root = (basePath ?? '/financeiro').replace(/\/$/, '');
   const inPayableInstallments = location.pathname.startsWith(`${root}/parcelamentos-pagar`);
   const inReceivableInstallments = location.pathname.startsWith(`${root}/parcelamentos-receber`);
-  const payableContext = (location.pathname.startsWith(`${root}/contas-pagar`) || inPayableInstallments) && permissions.includes(financePermissions.payableInstallment.read);
-  const receivableContext = (location.pathname.startsWith(`${root}/contas-receber`) || inReceivableInstallments) && permissions.includes(financePermissions.receivableInstallment.read);
+  const payableContext = inPayableInstallments
+    ? permissions.includes(financePermissions.payable.read)
+    : location.pathname.startsWith(`${root}/contas-pagar`) && permissions.includes(financePermissions.payable.read) && permissions.includes(financePermissions.payableInstallment.read);
+  const receivableContext = inReceivableInstallments
+    ? permissions.includes(financePermissions.receivable.read)
+    : location.pathname.startsWith(`${root}/contas-receber`) && permissions.includes(financePermissions.receivable.read) && permissions.includes(financePermissions.receivableInstallment.read);
   if (!items.length) return null;
   return <><nav className="fin-context-navigation" aria-label="Navegação do Financeiro">{items.map(item => <NavLink key={item.to} to={item.to} end={item.to===root} className={({isActive})=>isActive?'is-active':undefined}>{item.label}</NavLink>)}</nav>{(payableContext||receivableContext)&&<nav className="fin-subcontext-navigation" aria-label="Navegação contextual de parcelamentos">{payableContext&&<NavLink to={inPayableInstallments?`${root}/contas-pagar`:`${root}/parcelamentos-pagar`}>{inPayableInstallments?'Voltar para Contas a Pagar':'Parcelamentos a pagar'}</NavLink>}{receivableContext&&<NavLink to={inReceivableInstallments?`${root}/contas-receber`:`${root}/parcelamentos-receber`}>{inReceivableInstallments?'Voltar para Contas a Receber':'Parcelamentos a receber'}</NavLink>}</nav>}</>;
 }

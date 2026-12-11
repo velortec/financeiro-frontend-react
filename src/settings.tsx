@@ -15,5 +15,6 @@ const settings = [
 export function FinanceiroSettingsPage() {
   const { can, path } = useFinanceiro();
   const visible = settings.filter(item => can(item.permission));
+  if (!visible.length) return <section className="fin-state fin-error"><h2>Acesso negado</h2><p>Seu perfil não possui permissão para consultar cadastros financeiros.</p></section>;
   return <><PageHeader title="Configurações do Financeiro" description="Cadastros estruturais utilizados nas operações financeiras."/><section className="fin-settings-grid">{visible.map(item => {const resource=item.permission.replace(/\.consultar$/,'');const canManage=['criar','editar','ativar','desativar'].some(action=>can(`${resource}.${action}`));return <article className="fin-card" key={item.path}><h2>{item.label}</h2><p>{item.description}</p><Link className="fin-link" to={path(`cadastros/${item.path}`)}>{canManage?'Gerenciar':'Consultar'}</Link></article>})}</section></>;
 }

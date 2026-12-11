@@ -92,7 +92,68 @@ const references = createFrontendBaseReferenceAdapter(apiClient, {
 
 Pessoas são consultadas por papel e Unidades Operacionais pelo endpoint público de referências. Como a versão atual do backend-base não possui busca textual em `GET /pessoas`, o adaptador percorre apenas as páginas autorizadas do papel solicitado e pagina localmente o resultado filtrado. UUIDs selecionados são enviados nos payloads financeiros.
 
-A ausência de permissão remove o destino de navegação e cada página possui um `Guard` adicional que bloqueia acesso direto.
+A navegação e os guards de rota usam as permissões da aplicação hospedeira.
+Uma rota financeira protegida bloqueia a montagem da página sem permissão
+de consulta. A autorização final pertence ao backend. A configuração
+do módulo recebe os códigos de permissão e não expõe escopo global.
+Assim, uma ação com permissão cadastral pode ser rejeitada com HTTP 403
+quando o backend também exige acesso global.
+
+### Abrangência e referências de contas financeiras
+
+O cadastro apresenta os três estados de abrangência e aceita configurar
+somente todas as UOPs ou UOPs específicas. A opção sem configuração omite os
+campos de abrangência. Em edição, vínculos inalterados são omitidos do PATCH
+e continuam visíveis mesmo quando a referência atual não retorna seu UUID.
+Ao passar para abrangência geral, o formulário envia lista vazia.
+
+`useFinancialAccountReferences(uop, params)` usa as referências operacionais
+com o cliente e cache do consumidor. Passe `undefined` enquanto a UOP for
+desconhecida, `null` quando a obrigação não tiver UOP e o UUID quando a UOP
+estiver determinada. Pagamento e recebimento usam a UOP retornada na
+obrigação. O GET exige `financeiro.referencia_operacional.consultar`.
+
+Nos formulários dos lotes F e G, mantenha o vínculo histórico em estado
+separado das opções elegíveis. Deixe o PATCH omitir a associação inalterada,
+envie um UUID novo por escolha explícita e use `null` somente onde o contrato
+admite remoção. Se a UOP mudar, valide a escolha contra a referência da nova
+UOP antes de enviar e preserve o vínculo persistido até uma ação válida.
+O hook não inclui contas históricas nas opções de novos vínculos.
+
+### Verificação focal do Lote E
+
+Os testes puros podem ser executados com Node que suporte remoção de tipos TS:
+
+```powershell
+node --experimental-strip-types --test tests/lote-e.test.mjs
+```
+
+Use a composição de integração existente para estes cenários de interface:
+
+1. Abra uma URL direta de consulta sem a permissão correspondente e confirme
+   o estado de acesso negado, sem GET da página protegida. Confira também
+   Configurações sem acesso a cadastros. Com permissão apenas para
+   parcelamentos, abra lista e detalhe e confira a ausência de link
+   contextual para a própria página ou para contas avulsas.
+2. Em um pagamento ou recebimento, confirme que uma UOP ainda desconhecida
+   não dispara o GET. Com `null`, confirme que o GET omite o parâmetro. Com
+   UOP resolvida, confirme o envio de `unidade_operacional_uuid`. Compare as
+   mensagens de falta de permissão, 403 do backend, carregamento e lista vazia.
+   Atrase a resposta da primeira UOP enquanto muda para a segunda e confira
+   que a seleção anterior é limpa e suas opções não aparecem na nova UOP.
+3. Abra os formulários de baixa, obrigação e parcelamento e confira que
+   nenhum deles consulta referências de contas financeiras. Confira que
+   transferências mantêm sua consulta própria, sem UOP de obrigação.
+4. Edite apenas o nome de uma conta com vínculo histórico inativo. Confirme
+   que o UUID continua visível como fallback e que o PATCH omite abrangência
+   e vínculos. Em uma reconfiguração específica, verifique a mensagem de
+   lista vazia e a rejeição de vínculos indisponíveis. Passe para geral e
+   confira a lista vazia. No detalhe, confira nomes das UOPs autorizadas e
+   fallback por UUID sem GET individual por vínculo.
+5. Crie, edite, ative e desative uma conta. Confira a atualização da lista,
+   do detalhe correspondente quando existente e das referências já carregadas
+   para diferentes UOPs e páginas. Consultas de outros recursos mantêm seu
+   estado. Sem escopo global, confira a mensagem de rejeição do backend.
 
 ## Funcionalidades implementadas
 

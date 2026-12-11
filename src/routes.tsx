@@ -1,3 +1,4 @@
+import { Guard } from './components';
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { CashFlowPage, DrePage, InstallmentsPage, MovementsPage, ObligationDetailPage, ObligationsPage, OverviewPage, RegistrationsPage, TransfersPage } from './pages';
 import { financePermissions, registrationPermission } from './permissions';
@@ -21,7 +22,7 @@ function FinanceiroEntry() {
     : <section className="fin-state fin-error"><h2>Acesso negado</h2><p>Seu perfil não possui permissão de consulta financeira.</p></section>;
 }
 
-export const financeiroRoutes: RouteObject[] = [
+const routes: RouteObject[] = [
   { index: true, element: <FinanceiroEntry/> },
   { path: 'contas-pagar', element: <ObligationsPage kind="payable"/> },
   { path: 'contas-pagar/:uuid', element: <ObligationDetailPage kind="payable"/> },
@@ -57,6 +58,19 @@ export const financeiroNavigation: NavigationItem[] = [
 
 const settingsPermissions = financeiroNavigation.filter(item => item.to.startsWith('/financeiro/cadastros/')).map(item => item.permission);
 
+function SettingsRoute() {
+  const { can } = useFinanceiro();
+  const permission = settingsPermissions.find(can) ?? settingsPermissions[0];
+  return <Guard code={permission}><FinanceiroSettingsPage/></Guard>;
+}
+
+export const financeiroRoutes: RouteObject[] = routes.map(route => {
+  if (route.path === 'configuracoes') return { ...route, element: <SettingsRoute/> };
+  const path = route.path?.replace(/\/:uuid$/, '');
+  const item = financeiroNavigation.find(destination => destination.to === `/financeiro/${path}`);
+  return item ? { ...route, element: <Guard code={item.permission}>{route.element}</Guard> } : route;
+});
+
 /** Destinos funcionais de primeiro nível, alinhados à experiência operacional do Sedex. */
 export function getFinanceiroPrimaryNavigation(permissions: readonly string[], basePath='/financeiro'): NavigationItem[] {
   const normalized = normalizeBasePath(basePath);
@@ -64,11 +78,22 @@ export function getFinanceiroPrimaryNavigation(permissions: readonly string[], b
     { label: 'Visão Geral', to: normalized, permission: financePermissions.overview },
     { label: 'Contas a Pagar', to: `${normalized}/contas-pagar`, permission: financePermissions.payable.read },
     { label: 'Contas a Receber', to: `${normalized}/contas-receber`, permission: financePermissions.receivable.read },
+    { label: 'Pagamentos', to: `${normalized}/pagamentos`, permission: financePermissions.payment.read },
+    { label: 'Recebimentos', to: `${normalized}/recebimentos`, permission: financePermissions.receipt.read },
+    { label: 'Baixas', to: `${normalized}/baixas-contas-receber`, permission: financePermissions.writeOff.read },
     { label: 'Transferências', to: `${normalized}/transferencias`, permission: financePermissions.transfer.read },
     { label: 'Fluxo de Caixa', to: `${normalized}/fluxo-caixa`, permission: financePermissions.cashFlow },
     { label: 'DRE', to: `${normalized}/dre`, permission: financePermissions.dre },
   ];
   const visible = candidates.filter(item => permissions.includes(item.permission));
+  for (const [parent, installment] of [
+    [financePermissions.payable.read, financePermissions.payableInstallment.read],
+    [financePermissions.receivable.read, financePermissions.receivableInstallment.read],
+  ]) {
+    if (permissions.includes(parent)) continue;
+    const item = getFinanceiroNavigation(permissions, basePath).find(destination => destination.permission === installment);
+    if (item) visible.push(item);
+  }
   const firstSettingPermission = settingsPermissions.find(permission => permissions.includes(permission));
   if (firstSettingPermission) visible.push({ label: 'Configurações', to: `${normalized}/configuracoes`, permission: firstSettingPermission });
   return visible;
