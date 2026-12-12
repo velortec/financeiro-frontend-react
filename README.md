@@ -176,3 +176,46 @@ Tipos de Centro de Custo são recursos reais do backend; Centro de Custo recebe 
 - A comparação mensal usa uma consulta DRE por mês, executada em paralelo e armazenada pelo cache do TanStack Query. Não foi criado endpoint agregado fictício.
 
 Esses pontos são explicitados para não apresentar placeholders como funcionalidade concluída.
+
+### Obrigações, parcelamentos e listagens
+
+As listagens de pagar e receber usam pesquisa de descrição/contraparte, filtros
+por UUID, pendências, ordenação e paginação no servidor. Aplicar filtros reinicia
+na primeira página. As contas previstas e efetivas são identificadas separadamente.
+A última movimentação exibe data e hora até minutos em horário local.
+O elemento de tempo preserva o timestamp original e oferece a leitura completa,
+com segundos e milissegundos, no texto acessível e no tooltip. Datas civis mantêm sua apresentação independente.
+
+Os formulários de obrigação e parcelamento a pagar permitem escolher UOP.
+O contrato de parcelamento a receber não recebe UOP. Os cabeçalhos não retornam
+UOP ou previsão, que podem ser consultadas nas parcelas retornadas no detalhe.
+A edição preserva a UOP atual porque o contrato de leitura não identifica
+origem externa. A previsão pode ser alterada com saldo pendente positivo.
+A omissão preserva o vínculo histórico e a remoção explícita envia null.
+
+Na composição existente, confira a troca rápida de UOP com uma resposta antiga
+atrasada, a paginação do seletor de previsão, a preservação histórica em PATCH
+sem mudança e a remoção explícita. Confira também o reinício da paginação após
+alterar ordenação ou filtros e a exibição de múltiplas contas efetivas.
+Confirme que a direção padrão sozinha não ativa a limpeza global, que cada
+referência pode ser limpa sem perder as outras e que plano e centro compõem
+os filtros exatos. Confira as ações com a tabela estreita.
+
+Selecione uma previsão e pagine antes de salvar. A submissão consulta a
+referência oficial por busca do código, na UOP da seleção, e confirma o UUID.
+Se a conta deixou de aparecer em uma resposta completa ou a busca falhar, o
+formulário bloqueia o envio. Se a busca não for conclusiva por ter mais de uma
+página, o backend valida o vínculo ao persistir. Simule a indisponibilidade
+entre escolha e envio e a troca de UOP durante a revalidação. Uma previsão
+histórica inalterada é omitida e não dispara essa consulta.
+
+Os filtros de plano de contas e centro de custo apresentam apenas a primeira
+página de referências, solicitada com até 100 registros cada.
+
+Para verificar a proteção da submissão, selecione uma previsão em um novo
+parcelamento e atrase a resposta da consulta de revalidação. Clique em Criar,
+tente clicar novamente, pressione Enter e tente Cancelar. Os botões devem
+permanecer desabilitados, o formulário deve continuar aberto e somente um POST
+pode ser iniciado após a resposta. Repita simulando erro da revalidação e,
+separadamente, erro do POST. Em cada caso, confira a mensagem e faça uma nova
+tentativa. Repita em uma obrigação avulsa e tente também fechar com Escape.

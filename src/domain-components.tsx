@@ -1,8 +1,9 @@
+import { ObligationAssociations, useObligationAssociations, validatePredictionChange } from './obligation-associations';
 import { LocalFormValidationError } from './form-validation';
 import { useState } from 'react';
 import { ModalForm, Pager, Permission, QueryState, Status, brl, date, type FormFieldDefinition } from './components';
 import { useFinanceDetail, useFinanceList, useFinanceMutation, useFinancialAccountReferences } from './hooks';
-import { financePermissions } from './permissions';
+import { financePermissions, registrationPermission } from './permissions';
 import { useFinanceiro } from './context';
 import type { BaixaContaReceber, ContaPagar, ContaReceber, FormaPagamento, Pagamento, PlanoConta, Recebimento, TipoCentroCusto, UUID } from './types';
 
@@ -28,11 +29,14 @@ const obligationBaseFields=(refs:ReturnType<typeof useFinancialReferences>):Form
 ];
 export function ObligationForm({kind,account,onClose,onSaved}:{kind:'payable'|'receivable';account?:ContaPagar|ContaReceber;onClose:()=>void;onSaved?:(account:ContaPagar|ContaReceber,registerMovement:boolean)=>void}){
  const refs=useFinancialReferences(undefined, false);const {can}=useFinanceiro();const path=kind==='payable'?'/contas-pagar':'/contas-receber';const mutation=useFinanceMutation<ContaPagar|ContaReceber,Record<string,unknown>>(account?'update':'create',account?`${path}/${account.uuid}`:path);
+ const associations=useObligationAssociations(account);
+ const canChoose=can(financePermissions.referenceRead)&&can(registrationPermission(financePermissions.registrations.financialAccount,'consultar'));
+ const allowPrediction=!account||(account.pode_editar&&Number(account.saldo_pendente)>0);
  const party:FormFieldDefinition=kind==='payable'?{name:'fornecedor_uuid',label:'Fornecedor',referenceKind:'fornecedor'}:{name:'cliente_uuid',label:'Cliente',referenceKind:'cliente'};
  const movementPermission=kind==='payable'?financePermissions.payment.create:financePermissions.receipt.create;
  const afterSave:FormFieldDefinition[]=!account&&can(movementPermission)?[{name:'apos_salvar',label:'Depois de salvar',options:[{value:'DETALHE',label:'Salvar e abrir o detalhe'},{value:'MOVIMENTO',label:`Salvar e registrar ${kind==='payable'?'pagamento':'recebimento'}`}],required:true}]:[];
- const fields=[party,...(kind==='receivable'?[{name:'vendedor_uuid',label:'Vendedor',referenceKind:'vendedor'} as FormFieldDefinition]:[]),{name:'unidade_operacional_uuid',label:'Unidade operacional',referenceKind:'unidade_operacional'} as FormFieldDefinition,...obligationBaseFields(refs),...afterSave];
- return <ModalForm title={`${account?'Editar':'Nova'} ${kind==='payable'?'conta a pagar':'conta a receber'}`} fields={fields} initialValues={{...(account??{}),apos_salvar:'DETALHE'} as unknown as Record<string,unknown>} onClose={onClose} onSubmit={async data=>{const {apos_salvar,...payload}=data;const saved=await mutation.mutateAsync(payload);onSaved?.(saved,apos_salvar==='MOVIMENTO');return saved}}/>;
+ const fields=[party,...(kind==='receivable'?[{name:'vendedor_uuid',label:'Vendedor',referenceKind:'vendedor'} as FormFieldDefinition]:[]),...obligationBaseFields(refs),...afterSave];
+ return <ModalForm title={`${account?'Editar':'Nova'} ${kind==='payable'?'conta a pagar':'conta a receber'}`} fields={fields} initialValues={{...(account??{}),apos_salvar:'DETALHE'} as unknown as Record<string,unknown>} onClose={onClose} onSubmit={async data=>{const {apos_salvar,...payload}=data;await validatePredictionChange(associations,canChoose,allowPrediction);const saved=await mutation.mutateAsync({...payload,...associations.payload()});onSaved?.(saved,apos_salvar==='MOVIMENTO');return saved}}><ObligationAssociations draft={associations} showUnit={!account} unitLabel={account?.unidade_operacional?.nome ?? account?.unidade_operacional?.uuid} allowPrediction={allowPrediction}/></ModalForm>;
 }
 
 export function PaymentForm({kind,account,onClose}:{kind:'payable'|'receivable';account:ContaPagar|ContaReceber;onClose:()=>void}){const unit=account.unidade_operacional;const refs=useFinancialReferences(unit?.uuid ?? null, unit !== undefined);const payable=kind==='payable';const path=payable?'/pagamentos':'/recebimentos';const mutation=useFinanceMutation<unknown,Record<string,unknown>>('create',path,{idempotency:!payable});const fields:FormFieldDefinition[]=[{name:payable?'data_pagamento':'data_recebimento',label:'Data e hora',type:'datetime-local',required:true},{name:payable?'valor_principal':'valor',label:'Valor',type:'number',step:'0.01',required:true},{name:'conta_financeira_uuid',label:'Conta financeira',options:refs.accounts,optionsKey:unit?.uuid ?? (unit===null?'sem-uop':'uop-desconhecida'),required:true},{name:'forma_pagamento_uuid',label:'Forma de pagamento',options:refs.methods,required:true},...(payable?[{name:'juros',label:'Juros',type:'number',step:'0.01'},{name:'multa',label:'Multa',type:'number',step:'0.01'},{name:'desconto',label:'Desconto',type:'number',step:'0.01'},{name:'outros_acrescimos',label:'Outros acréscimos',type:'number',step:'0.01'}] as FormFieldDefinition[]:[]),{name:'documento',label:'Documento'},{name:'observacoes',label:'Observações',type:'textarea'}];return <ModalForm title={payable?'Registrar pagamento':'Registrar recebimento'} fields={fields} initialValues={{[payable?'valor_principal':'valor']:account.saldo_pendente}} onClose={onClose} onSubmit={data=>{
