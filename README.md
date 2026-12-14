@@ -219,3 +219,68 @@ permanecer desabilitados, o formulário deve continuar aberto e somente um POST
 pode ser iniciado após a resposta. Repita simulando erro da revalidação e,
 separadamente, erro do POST. Em cada caso, confira a mensagem e faça uma nova
 tentativa. Repita em uma obrigação avulsa e tente também fechar com Escape.
+
+### Edição administrativa e movimentações
+
+Os formulários usam os detalhes certificados no G-C2. O backend informa
+campos candidatos à edição, origem externa da obrigação e possibilidade de
+trocar a conta de recebimento. Autoria, escopos e elegibilidade final
+continuam sendo verificados pelo backend. Se as capacidades estiverem
+ausentes, o formulário oferece apenas os campos comuns ou mantém o
+vínculo efetivo, conforme o recurso.
+
+O valor original de uma avulsa elegível pode ser corrigido com confirmação
+explícita. O piso de pagar vem de `total_liquidado_efetivado`. Em receber,
+vem de `total_recebido + total_baixado`. A interface calcula o saldo
+estimado em centavos inteiros. Uma correção que reabra a obrigação pode
+incluir uma previsão no mesmo PATCH. A alteração de UOP exige revisão da
+previsão. Vínculos históricos só saem do PATCH como remoção explícita ou
+substituição. Se a referência não puder ser revalidada conclusivamente,
+o backend decide a compatibilidade final.
+
+Pagamentos exibem `valor_pago` como valor financeiro e distinguem principal,
+componentes e valor liquidado. Um lançamento cancelado mantém valor
+histórico. A troca da conta efetiva usa a UOP consultada na obrigação e as
+referências operacionais. No recebimento a troca também exige capacidade
+explícita no detalhe da movimentação. Edições documentais preservam contas
+e formas históricas, mesmo inelegíveis, conforme G-C3. A criação mantém a
+idempotência existente dos recebimentos. Cancelamentos preservam o motivo e
+o registro histórico.
+
+#### Homologação focal do G-R2
+
+1. Abra a edição pela lista e pelo detalhe. Compare avulsa manual, parcela
+   e recebível externo. Simule detalhe inexistente, 403 e resposta sem
+   capacidades. Em cabeçalhos manual e externo, confira a descrição.
+2. Corrija uma avulsa no piso, acima dele e abaixo dele. Confira o saldo
+   estimado, a confirmação e uma avulsa quitada reaberta com previsão no
+   mesmo PATCH. Teste UOP com previsão mantida, removida e substituída.
+3. Em uma conta histórica, edite apenas documento ou observações e confira
+   a omissão das relações inalteradas. Simule falha nas referências, limpeza
+   de campo anulável e edição sem mudanças.
+4. Compare pagamento e recebimento em listagem, histórico e detalhe.
+   Verifique o valor pago, conta histórica e cancelamento com motivo. Teste
+   troca de conta com capacidade verdadeira, falsa e ausente. Atrase a
+   revalidação e mude a UOP ou seleção durante a espera. O formulário deve
+   bloquear a intenção obsoleta. Confira 403, 409, 422 e nova tentativa.
+
+
+### Homologação manual do Lote G-R3
+
+1. Abra uma edição de parcelamento e altere um campo. Em outra sessão,
+   altere o mesmo detalhe e provoque uma atualização da consulta. Confirme que
+   o rascunho visível permanece e que o formulário pede para reabrir o detalhe.
+2. Abra um lançamento com vínculo histórico e atrase a consulta das opções.
+   Confira a preservação do vínculo e do nome da forma de pagamento. Faça
+   a consulta falhar após selecionar outra opção e confirme que a mudança
+   indisponível não entra no PATCH. Desfaça a seleção e salve só o documento.
+3. Atrase a validação da conta efetiva ou prevista. Durante a espera, tente
+   editar texto, valores, referências, UOP e previsão, marcar a confirmação,
+   reenviar, cancelar e pressionar Escape. Repita em um parcelamento. Confira
+   que a requisição conserva os valores capturados e que uma falha recuperável
+   libera os campos sem perder o rascunho.
+4. No registro e na edição de pagamento, informe principal 100, juros 2, multa
+   3, acréscimos 4 e desconto 5. Confira as prévias de 109,00 pago e 105,00
+   liquidado. Repita com opcionais vazios, zero e sintaxe inválida. Confira
+   que os totais derivados não entram na requisição e que a listagem continua
+   exibindo o valor pago oficial.

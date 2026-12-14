@@ -29,7 +29,7 @@ export function useAccountNames(enabled: boolean) {
       return new Map(items.map(item => [item.uuid, item.nome]));
     },
   });
-  return (uuid?: UUID | null) => uuid ? (allowed && !query.isError ? query.data?.get(uuid) : undefined) ?? uuid : '—';
+  return (uuid?: UUID | null) => uuid ? (allowed && enabled && !query.isError && !query.isPlaceholderData ? query.data?.get(uuid) : undefined) ?? uuid : '—';
 }
 
 export function useCounterpartyNames(kind: Extract<ExternalReferenceKind, 'fornecedor' | 'cliente'>, ids: UUID[]) {
@@ -63,10 +63,9 @@ export function useCounterpartyNames(kind: Extract<ExternalReferenceKind, 'forne
 }
 
 export function useObligationAssociations(account?: ContaBase) {
-  const [unit, setUnit] = useState<UUID | null | undefined>(
-    account ? account.unidade_operacional === undefined ? undefined : account.unidade_operacional?.uuid ?? null : null,
-  );
-  const { http } = useFinanceiro();
+  const originalUnit = account ? account.unidade_operacional === undefined ? undefined : account.unidade_operacional?.uuid ?? null : null;
+  const [unit, setUnit] = useState<UUID | null | undefined>(originalUnit);
+  const { http, can } = useFinanceiro();
   const [prediction, setPrediction] = useState<UUID | null | undefined>();
   const [selection, setSelection] = useState<{ unit: typeof unit; item: ReferenciaContaFinanceira }>();
   const revision = useRef(0);
@@ -76,12 +75,12 @@ export function useObligationAssociations(account?: ContaBase) {
     if (next === unit) return;
     revision.current++;
     setUnit(next);
-    if (prediction) setReviewPrediction(true);
+    setReviewPrediction(Boolean(prediction || (persisted && next !== originalUnit)));
     setPrediction(undefined);
     setSelection(undefined);
   };
   return {
-    unit, changeUnit, prediction, reviewPrediction, persisted,
+    unit, originalUnit, changeUnit, prediction, reviewPrediction, persisted,
     selection,
     setPrediction: (value: null | undefined) => { revision.current++; setPrediction(value); setSelection(undefined); setReviewPrediction(false); },
     choosePrediction: (item: ReferenciaContaFinanceira) => {
@@ -92,17 +91,29 @@ export function useObligationAssociations(account?: ContaBase) {
       setSelection({ unit, item });
     },
     revalidate: async () => {
-      if (!selection) return;
       const version = revision.current;
-      const params = { busca: selection.item.codigo, page: 1, page_size: 20 };
+      let item = selection?.item;
+      if (!item && persisted && unit !== originalUnit && prediction === undefined
+          && can(readAccount) && can(financePermissions.referenceRead)) {
+        try {
+          item = await createFinanceService(http).get<ContaFinanceira>(`/contas-financeiras/${persisted}`);
+        } catch {
+          return version === revision.current ? 'inconclusive' : 'changed';
+        }
+      }
+      if (version !== revision.current) return 'changed';
+      if (!item) return;
+      const params = { busca: item.codigo, page: 1, page_size: 20 };
       const [_, path] = financialAccountReferenceKey(unit, params);
       const result = await createFinanceService(http).list<ReferenciaContaFinanceira>(
         path, { ...params, ...financialAccountReferenceParams(unit ?? null) },
       );
       if (version !== revision.current) return 'changed';
-      return predictionReferenceStatus(selection.item.uuid, result.items, result.total);
+      return predictionReferenceStatus(item.uuid, result.items, result.total);
     },
-    payload: () => obligationAssociationPayload(Boolean(account), unit, prediction),
+    payload: () => ({ ...obligationAssociationPayload(Boolean(account), unit, prediction),
+      ...(account && unit !== undefined && unit !== originalUnit ? { unidade_operacional_uuid: unit } : {}),
+    }),
   };
 }
 
@@ -119,8 +130,8 @@ export function ObligationAssociations({ draft, showUnit, unitLabel, allowPredic
     <legend>Unidade operacional e previsão</legend>
     {showUnit ? <ExternalReferenceInput field={{
       name: 'unidade_operacional_uuid', label: 'Unidade operacional', referenceKind: 'unidade_operacional',
-    }} onSelect={item => draft.changeUnit(item?.uuid ?? null)}/> : unitLabel && <p>UOP: {unitLabel}</p>}
-    {draft.reviewPrediction && <p role="status">A UOP mudou. Escolha uma conta para a nova UOP ou <button type="button" onClick={()=>draft.setPrediction(undefined)}>continuar sem previsão</button>.</p>}
+    }} initialValue={draft.originalUnit} onSelect={item => draft.changeUnit(item?.uuid ?? null)}/> : unitLabel && <p>UOP: {unitLabel}</p>}
+    {draft.reviewPrediction && <p role="status">A UOP mudou. Escolha uma conta para a nova UOP ou <button type="button" onClick={()=>draft.setPrediction(undefined)}>{draft.persisted ? 'manter previsão para validação pelo backend' : 'continuar sem previsão'}</button>.</p>}
     {draft.persisted && <p>Previsão vinculada: {name(draft.persisted)}</p>}
     {allowPrediction && allowed && <PredictionPicker key={draft.unit ?? (draft.unit === null ? 'sem-uop' : 'desconhecida')} draft={draft}/>}
     {allowPrediction && !allowed && draft.persisted && <button type="button" onClick={() => draft.setPrediction(draft.prediction === null ? undefined : null)}>{draft.prediction === null ? 'Desfazer remoção' : 'Remover previsão'}</button>}
@@ -152,10 +163,11 @@ export async function validatePredictionChange(
 ) {
   const state = predictionDraftStatus(draft.reviewPrediction, draft.unit, draft.selection);
   if (state === 'review') throw new LocalFormValidationError('Revise a conta prevista após alterar a UOP.');
-  if (draft.prediction === undefined) return;
-  if (!canChange) throw new LocalFormValidationError('A alteração da previsão exige saldo pendente positivo.');
+  const preservada = draft.prediction === undefined && draft.persisted && draft.unit !== draft.originalUnit;
+  if (draft.prediction === undefined && !preservada) return;
+  if (!preservada && !canChange) throw new LocalFormValidationError('A alteração da previsão exige saldo pendente positivo.');
   if (draft.prediction === null) return;
-  if (!allowed || !draft.selection || state === 'wrong-unit') {
+  if (!preservada && (!allowed || !draft.selection || state === 'wrong-unit')) {
     throw new LocalFormValidationError('Selecione a previsão no contexto da UOP da obrigação.');
   }
   let status;

@@ -23,7 +23,7 @@ export function createIdempotencyIntentTracker(createKey: () => string = () => c
   };
 }
 export function useFinanceList<T>(path: string, params?: QueryParams, enabled = true) { const { http } = useFinanceiro(); return useQuery({ queryKey: financeKeys.list(path, params), queryFn: () => createFinanceService(http).list<T>(path, params), enabled }); }
-export function useFinanceDetail<T>(path: string, enabled = true) { const { http } = useFinanceiro(); return useQuery({ queryKey: financeKeys.detail(path), queryFn: () => createFinanceService(http).get<T>(path), enabled }); }
+export function useFinanceDetail<T>(path: string, enabled = true, fresh = false) { const { http } = useFinanceiro(); return useQuery({ queryKey: financeKeys.detail(path), queryFn: () => createFinanceService(http).get<T>(path), enabled, ...(fresh && { refetchOnMount: 'always' as const }) }); }
 /** undefined aguarda a UOP da obrigação; null representa ausência confirmada. */
 export function useFinancialAccountReferences(unit: UUID | null | undefined, params: QueryParams = {}) {
   const { can, http } = useFinanceiro();
