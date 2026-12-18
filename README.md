@@ -284,3 +284,54 @@ o registro histórico.
    liquidado. Repita com opcionais vazios, zero e sintaxe inválida. Confira
    que os totais derivados não entram na requisição e que a listagem continua
    exibindo o valor pago oficial.
+
+## Consultas analíticas — Lote H-R2
+
+| Consulta | Contrato consumido |
+| --- | --- |
+| `GET /analises/fluxo-caixa` | O realizado aceita fim opcional. A projeção exige ambas as datas e `incluir_projecoes=true`. Somente nessa modalidade, `incluir_vencidos=true` posiciona os vencidos anteriores na abertura e preserva o vencimento original. |
+| `GET /analises/dre` | Competência por período, com plano e centro opcionais. Hierarquia e valores oficiais. |
+| `GET /analises/dre/comparativo-mensal` | De 1 a 12 competências distintas, inclusive avulsas, em janela inclusiva de até 36 meses. Cada competência usa um parâmetro repetido `competencias=AAAA-MM`. Plano e centro continuam opcionais. |
+| `GET /analises/dre/{plano_conta_uuid}/detalhamento` | Grupo, datas oficiais da célula, centro e paginação do servidor. O detalhamento fica disponível para grupos cujo valor corresponde ao ramo retornado pela API. O total oficial independe da página. |
+| `GET /analises/visao-geral` | Período, `unidade_operacional_uuid` e conta. Prioridades incluem referências anuláveis de UOP e conta prevista, com UUID e nome. |
+| `GET /analises/evolucao` | Mesmo período, UOP como `uop_uuid` e mesma conta. Granularidade própria em DIA, SEMANA, MES ou ANO. |
+
+O Fluxo projetado exige as permissões de Fluxo e Resumo. Seus indicadores realizados
+e projetados vêm da mesma resposta, sob a interseção de escopos do backend.
+A série preserva ordem, efeito e saldo acumulado oficiais, inclusive transferências
+neutras. Previsões representam os saldos pendentes atuais, ainda que o período
+consultado seja passado. Instituição e forma de pagamento excluem previsões.
+A conta representa o vínculo previsto nas pendências e projeções e o vínculo
+efetivo nas realizações.
+
+O prefixo dos endpoints é `/api/v1/financeiro`. O pacote usa o cliente, o
+QueryClient e a invalidação financeira do host. Os relatórios têm permissões
+individuais. Os filtros editados são aplicados explicitamente. Visão Geral e
+Evolução fazem leituras independentes e aplicam suas próprias regras de autoria e
+período. HTTP 403 indica acesso negado, 422 indica parâmetros inválidos e 503
+oferece nova tentativa manual. A navegação contextual valida o acesso no destino.
+
+### Homologação visual e operacional pendente
+
+1. Em um perfil com apenas Fluxo, consulte realizado com fim em branco. Em um
+   perfil com ambas as permissões, ative a projeção, confirme a exigência de fim
+   e compare vencidos ligados e desligados. Confira a data original, uma
+   transferência neutra, o efeito no saldo e instituição e forma nos filtros.
+2. Na DRE, consulte o período, depois meses avulsos e um comparativo de 12
+   colunas. Confira a rolagem horizontal, expansão, zeros oficiais e detalhes
+   em mais de uma página. Alterne a competência e o plano e confira o reinício
+   da paginação e a indisponibilidade de ancestrais incompatíveis. Se a célula e
+   o detalhe observarem alterações entre as duas leituras, confira o aviso de
+   divergência de total.
+3. Na Visão Geral, aplique período, UOP e conta e confira o mesmo contexto na
+   Evolução. Alterne a granularidade e verifique as prioridades com e sem
+   vínculos. Confira a distinção entre saldos atuais e realizações no período.
+4. Atrasar uma resposta e trocar rota, filtros ou permissões deve impedir
+   navegação obsoleta e ocultar resultados fora do contexto. Simule 403, 422
+   e 503 e confira a nova tentativa manual e a diferença para um estado vazio.
+5. A homologação renderizada de E, F e G segue planejada para I e K, incluindo
+   a remoção explícita de referências anuláveis com consultas auxiliares
+   indisponíveis, registrada no G-R3.
+
+Os testes focais de `tests/lote-h.test.mjs` exercitam a lógica compartilhada.
+O roteiro acima requer a homologação das telas com o host.

@@ -36,3 +36,15 @@
 
 .fin-obligations-scroll { overflow-x: auto; }
 .fin-obligations-scroll .fin-code { overflow-wrap: anywhere; }
+
+.fin-dre-monthly { overflow-x: auto; }
+.fin-dre-monthly .fin-table { display: table; min-width: 100%; width: max-content; overflow: visible; }
+.fin-dre-monthly th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 16rem;
+  background: var(--fin-surface, white);
+  text-align: left;
+}
+.fin-dre-monthly td { min-width: 8rem; }

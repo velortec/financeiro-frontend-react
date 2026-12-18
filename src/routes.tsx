@@ -13,9 +13,13 @@ function normalizeBasePath(basePath: string) {
   return normalized || '/financeiro';
 }
 
+function overviewPermission(permissions: readonly string[]) {
+  return permissions.includes(financePermissions.overview) ? financePermissions.overview : financePermissions.evolution;
+}
+
 function FinanceiroEntry() {
   const { permissions, basePath = '/financeiro' } = useFinanceiro();
-  if (permissions.includes(financePermissions.overview)) return <OverviewPage />;
+  if (permissions.includes(overviewPermission(permissions))) return <OverviewPage />;
   const destination = getFinanceiroNavigation(permissions, basePath)[0];
   return destination
     ? <Navigate to={destination.to} replace />
@@ -75,7 +79,7 @@ export const financeiroRoutes: RouteObject[] = routes.map(route => {
 export function getFinanceiroPrimaryNavigation(permissions: readonly string[], basePath='/financeiro'): NavigationItem[] {
   const normalized = normalizeBasePath(basePath);
   const candidates: NavigationItem[] = [
-    { label: 'Visão Geral', to: normalized, permission: financePermissions.overview },
+    { label: 'Visão Geral', to: normalized, permission: overviewPermission(permissions) },
     { label: 'Contas a Pagar', to: `${normalized}/contas-pagar`, permission: financePermissions.payable.read },
     { label: 'Contas a Receber', to: `${normalized}/contas-receber`, permission: financePermissions.receivable.read },
     { label: 'Pagamentos', to: `${normalized}/pagamentos`, permission: financePermissions.payment.read },
@@ -107,12 +111,16 @@ const navigationGroupIds = {
 
 export function getFinanceiroNavigation(permissions: readonly string[], basePath='/financeiro') {
   const normalizedBasePath = normalizeBasePath(basePath);
-  return financeiroNavigation.filter(item => permissions.includes(item.permission)).map(item => ({ ...item, to: item.to.replace('/financeiro', normalizedBasePath) }));
+  return financeiroNavigation
+    .map(item => item.to === '/financeiro' ? {...item, permission: overviewPermission(permissions)} : item)
+    .filter(item => permissions.includes(item.permission))
+    .map(item => ({ ...item, to: item.to.replace('/financeiro', normalizedBasePath) }));
 }
 
 export function getFinanceiroNavigationGroups(permissions: readonly string[], basePath='/financeiro'): NavigationGroup[] {
   const authorized = getFinanceiroNavigation(permissions, basePath);
   const originalByPermission = new Map(financeiroNavigation.map(item => [item.permission, item.to]));
+  originalByPermission.set(financePermissions.evolution, '/financeiro');
   const select = (paths: Set<string>) => authorized.filter(item => paths.has(originalByPermission.get(item.permission) ?? ''));
   return [
     { id: 'overview', label: 'Visão geral', items: select(navigationGroupIds.overview) },
