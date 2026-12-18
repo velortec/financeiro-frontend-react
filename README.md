@@ -335,3 +335,85 @@ oferece nova tentativa manual. A navegação contextual valida o acesso no desti
 
 Os testes focais de `tests/lote-h.test.mjs` exercitam a lógica compartilhada.
 O roteiro acima requer a homologação das telas com o host.
+
+
+## Lote I — Exportação e revisão transversal
+
+### Fluxo de Caixa
+
+A preparação de exportação preserva a resposta aplicada, a ordem, os filtros por UUID,
+os valores oficiais e a distinção entre realizado e previsto. Datas e textos são
+preservados literalmente. Células textuais devem ser escritas explicitamente como
+String pelo gerador XLSX, inclusive quando começam com `=`, `+`, `-` ou `@`.
+Decimais com mais de 15 algarismos significativos, escala superior a 15 ou zero
+negativo são preservados como texto. O realizado não fornece efeito numérico
+explícito por linha. A coluna correspondente fica vazia e conserva-se o indicador
+de impacto e o saldo oficial. A projeção fornece o efeito explicitamente.
+O modelo e a proteção de sessão alimentam a interface de download.
+A geração utiliza a resposta exibida, sem nova consulta.
+
+Recomenda-se write-excel-file 4.1.1 (MIT), com importação
+`write-excel-file/browser`. O Sedex utiliza essa versão. A API de navegador
+é compatível com React e TypeScript via tipos próprios e pode ser empacotada pelo
+Vite. A dependência direta está declarada no manifesto e no lockfile.
+O gerador é carregado dinamicamente no bundle
+da biblioteca. O pacote usa fflate
+como dependência transitiva.
+
+### Homologação visual e operacional pendente
+
+A revisão foi estática. Repetir os cenários em desktop e a 412 px. As tabelas
+mantêm todas as colunas em áreas roláveis, inclusive ações e referências.
+O roteiro exige dados e permissões reais para os fluxos operacionais.
+
+| Cenário | Pré-condição e ação | Resultado esperado | Ambiente |
+| --- | --- | --- | --- |
+| Cadastros e abrangência (E) | Conta com UOPs, alternar rapidamente UOP e atrasar respostas | Seleção antiga não é aplicada; campos e ações acessíveis com teclado | Integrado J/K |
+| Obrigações e parcelas (F) | Criar e editar com previsão, atrasar revalidação, clicar duas vezes e cancelar | Uma submissão, controles bloqueados e nova tentativa após erro | Integrado J/K |
+| Vínculos históricos (G) | Abrir vínculo antigo, falhar catálogo, editar documento, limpar referência anulável e substituir | Omissão preserva, null remove quando permitido, novo UUID exige elegibilidade; rascunho permanece após erro | Integrado J/K |
+| Movimentos (G) | Registrar, editar, corrigir valor, cancelar com motivo e simular 409/422 | Saldos e mensagens oficiais; nenhuma ação indevida | Integrado J/K |
+| Fluxo (H/I) | Alternar realizado/projetado e vencidos, aplicar filtros e atrasar resposta | Indicadores oficiais, transferências neutras, sem dados obsoletos | Integrado J/K |
+| DRE (H) | Expandir grupos, selecionar 12 competências, abrir detalhe e paginar | Hierarquia e totais oficiais, rolagem horizontal e aviso de divergência | Integrado J/K |
+| Visão Geral (H) | Alterar UOP, conta, período e granularidade | Posição atual separada do período e prioridades oficiais | Integrado J/K |
+| Estados e foco | Simular 401/403/422/503, perda de permissão, navegar com Tab e Escape | Erros distintos de vazio, acesso protegido e botões alcançáveis | Host integrado J/K |
+| Layout | Inspecionar tabelas, filtros e diálogos longos | Rolagem interna, valores legíveis, ações e rodapé acessíveis | Pacote e host integrado |
+| Excel | Abrir XLSX no Excel ou leitor compatível e comparar ambas as modalidades | Sem aviso de reparo; filtros, ordem, textos, valores, efeitos e saldos correspondem à tela | Pendente de homologação em ambiente integrado |
+
+A paginação dos catálogos auxiliares de planos e centros continua limitada a
+100 referências na primeira página nos formulários pertinentes. A remoção
+explícita de referência anulável permanece disponível quando o catálogo falha.
+Os testes do Lote I cobrem modelos, controle assíncrono e geração estrutural do
+XLSX. A abertura e os componentes renderizados exigem homologação nos
+Lotes J e K.
+
+
+### Lote I-R1 — Exportação e dependências
+
+A exportação usa as abas Resumo e Eventos da resposta atual. Textos são enviados
+como String explícita, que a biblioteca grava como shared string. Datas civis e
+timestamps mantêm o texto ISO original, inclusive fuso e precisão. Valores que
+não passam pela verificação decimal de ida e volta são preservados como texto.
+O realizado não fornece efeito numérico por evento. O projetado fornece esse
+campo e o saldo acumulado. A sessão invalida a geração em mudanças de contexto
+e libera a URL temporária após iniciar o download.
+
+O manifesto declara write-excel-file 4.1.1 como dependência de produção, com
+fflate 0.8.4 no lockfile. Vite 5.4.21 depende de esbuild 0.21.5, marcado como
+desenvolvimento e com script de instalação no lockfile. Vite já constava no
+baseline. Os cinco alertas informados exigem o relatório de auditoria para
+identificar os pacotes afetados, suas cadeias e a gravidade. O lockfile atual
+não registra avisos nem demonstra quando surgiram. Não foi possível atribuir
+os alertas ao gerador ou confirmar sua anterioridade. Não foram aprovados
+scripts de instalação nesta rodada.
+
+Para consultar posteriormente as informações do registro, executar manualmente
+`npm.cmd audit` e `npm.cmd audit --omit=dev`. Usar `npm.cmd explain esbuild` e
+`npm.cmd explain write-excel-file` para identificar as cadeias locais. A auditoria
+consulta o registro e requer rede. Avaliar os resultados antes de qualquer alteração.
+
+Na homologação desktop e 412 px, aplicar filtros em ambas as modalidades,
+baixar e abrir no Excel ou leitor compatível. Comparar período, filtros, ordem,
+vencimentos, textos, efeitos disponíveis e saldos com a tela. Testar resposta
+vazia, perfil sem permissão de resumo, geração lenta com troca de filtros,
+perda de permissão, clique repetido e nova tentativa após falha. A composição
+com o host e a abertura visual permanecem pendentes nos Lotes J e K.

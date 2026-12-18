@@ -17,7 +17,7 @@ function Detail({ group, filters, month, expected, onClose }: {group: {plano_con
         <p className="fin-state" role="status">O total da célula era <MoneyText value={expected}/>. O detalhamento devolveu um total diferente nesta leitura.</p>}
       <p>Total do grupo <strong><MoneyText value={query.data.valor_total}/></strong> · {query.data.total} eventos</p>
       {!query.data.items.length ? <p className="fin-state">Nenhum evento nesta página.</p> :
-        <table className="fin-table"><thead><tr><th>Data</th><th>Origem</th><th>Conta contribuinte</th><th>Descrição</th><th>Documento</th><th className="fin-money">Valor</th></tr></thead>
+        <div className="fin-table-scroll" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal"><table className="fin-table"><thead><tr><th>Data</th><th>Origem</th><th>Conta contribuinte</th><th>Descrição</th><th>Documento</th><th className="fin-money">Valor</th></tr></thead>
           <tbody>{query.data.items.map((item, index) => {
             const target = obligationOrigin(item.origem, item.origem_uuid, can(permissions.payable.read), can(permissions.receivable.read));
             const label = item.origem_codigo ?? item.origem.replaceAll('_', ' ');
@@ -26,7 +26,7 @@ function Detail({ group, filters, month, expected, onClose }: {group: {plano_con
               <td>{item.plano_conta.codigo} · {item.plano_conta.nome}</td><td>{item.descricao}</td><td>{item.documento || '—'}</td>
               <td className="fin-money"><MoneyText value={item.valor}/></td></tr>;
           })}</tbody>
-        </table>}
+        </table></div>}
       <Pager page={query.data.page} size={query.data.page_size} total={query.data.total} onChange={setPage}/>
     </>}</AnalyticQueryState>
     <footer><button type="button" onClick={onClose}>Fechar</button></footer>
@@ -147,12 +147,12 @@ function DreMonthly() {
     {!months.length ? <p className="fin-state">Selecione uma ou mais competências para consultar.</p> :
       <AnalyticQueryState loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>{query.data &&
         (query.data.grupos.length ? <section className="fin-card fin-dre-monthly" tabIndex={0} aria-label="Comparativo mensal">
-          <table className="fin-table"><thead><tr><th scope="col">Plano de contas</th>{query.data.competencias.map(item =>
+          <div className="fin-table-scroll" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal"><table className="fin-table"><thead><tr><th scope="col">Plano de contas</th>{query.data.competencias.map(item =>
             <th scope="col" key={item.competencia} className="fin-money">{monthLabel(item.competencia)}</th>)}</tr></thead>
             <tbody><MonthlyRows groups={query.data.grupos} months={query.data.competencias}
               drillable={dreDetailGroups(query.data.grupos, filters.plano_conta_uuid)} folded={folded} toggle={toggle}
               onDetail={(group, selectedMonth) => setChoice({group, month: selectedMonth})}/></tbody>
-          </table>
+          </table></div>
         </section> : <p className="fin-state">Nenhuma conta nos filtros aplicados.</p>)}
       </AnalyticQueryState>}
     {choice && detailFilters && query.data && <Detail key={dreDetailContext(choice.group.plano_conta.uuid, detailFilters)}

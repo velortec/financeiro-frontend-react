@@ -26,7 +26,7 @@
 @media(max-width:800px){.fin-modal{max-height:calc(100dvh - 1rem);max-width:calc(100vw - 1rem);width:calc(100vw - 1rem)}.fin-modal-header,.fin-modal-body,.fin-modal-footer{padding-left:1rem;padding-right:1rem}.fin-modal-footer{justify-content:stretch}.fin-modal-footer button{flex:1 1 10rem}.fin-span-2{grid-column:1}.fin-reference-toolbar>*{flex:1 1 100%}.fin-modal>.fin-form-grid{grid-template-columns:1fr;padding:1rem}.fin-modal>.fin-form-grid>footer{margin-left:-1rem!important;margin-right:-1rem!important;padding:1rem}}
 
 /* Obrigações em cartões no viewport móvel, preservando a tabela no desktop */
-@media(max-width:600px){.fin-table:has(tbody td:first-child .fin-description-link){background:transparent;overflow:visible}.fin-table:has(tbody td:first-child .fin-description-link) thead{display:none}.fin-table:has(tbody td:first-child .fin-description-link) tbody{display:grid;gap:.75rem}.fin-table:has(tbody td:first-child .fin-description-link) tr{background:var(--fin-surface);border:1px solid var(--fin-border);border-radius:var(--fin-radius);display:grid;gap:.7rem;grid-template-columns:1fr auto;padding:1rem}.fin-table:has(tbody td:first-child .fin-description-link) td{border:0;display:grid;gap:.2rem;min-width:0;padding:0}.fin-table:has(tbody td:first-child .fin-description-link) td:first-child{grid-column:1/-1}.fin-table:has(tbody td:first-child .fin-description-link) td:nth-child(3){display:none}.fin-table:has(tbody td:first-child .fin-description-link) td:nth-child(2)::before{color:var(--fin-muted);content:"Vencimento";font-size:.72rem;font-weight:700;text-transform:uppercase}.fin-table:has(tbody td:first-child .fin-description-link) td:nth-child(4){text-align:left}.fin-table:has(tbody td:first-child .fin-description-link) td:nth-child(4)::before{color:var(--fin-muted);content:"Saldo pendente";font-size:.72rem;font-weight:700;text-transform:uppercase}.fin-table:has(tbody td:first-child .fin-description-link) td:nth-child(5){grid-column:1/-1}.fin-table:has(tbody td:first-child .fin-description-link) .fin-description-link{font-size:1rem;overflow-wrap:anywhere}.fin-table:has(tbody td:first-child .fin-description-link) .fin-money{text-align:left}}
+
 .fin-modal{overflow:visible}.fin-modal>.fin-form-grid{flex:1 1 auto;max-height:calc(90vh - 4.5rem);min-height:0}
 
 /* Distribuição desktop e ações operacionais das tabelas */
@@ -48,3 +48,15 @@
   text-align: left;
 }
 .fin-dre-monthly td { min-width: 8rem; }
+
+
+/* Rolagem local para tabelas financeiras em qualquer largura. */
+.fin-table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+.fin-table-scroll:focus-visible { outline: 2px solid var(--fin-primary); outline-offset: 2px; }
+.fin-table-scroll .fin-table { display: table; width: 100%; overflow: visible; }
+.fin-dre-monthly .fin-table-scroll { overflow: visible; }
+.fin-table-scroll .fin-money { white-space: nowrap; }
+@media (max-width: 800px) {
+  .fin-table-scroll .fin-table { min-width: 40rem; }
+  .fin-modal-form { max-height: calc(100dvh - 2rem); }
+}

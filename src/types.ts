@@ -46,7 +46,7 @@ export interface ResumoAnalitico {
   despesas_previstas: Money; saldo_realizado: Money; saldo_previsto: Money;
 }
 export interface EvolucaoAnalitica { itens: (ResumoAnalitico & { periodo_inicial: string; periodo_final: string })[] }
-export interface LinhaFluxoCaixa { conta_financeira_nome?: string | null; conta_origem_nome?: string | null; conta_destino_nome?: string | null; centro_custo_nome?: string | null; descricao: string; contraparte_nome: string | null; data: string; origem: string; origem_uuid: UUID; tipo_evento: string; natureza: NaturezaFluxoCaixa | null; afeta_saldo: boolean; valor: Money; saldo: Money; documento: string; status: string }
+export interface LinhaFluxoCaixa { vencimento?: string | null; conta_financeira_uuid?: UUID | null; conta_origem_uuid?: UUID | null; conta_destino_uuid?: UUID | null; plano_conta_uuid?: UUID | null; centro_custo_uuid?: UUID | null; forma_pagamento_uuid?: UUID | null; conta_financeira_nome?: string | null; conta_origem_nome?: string | null; conta_destino_nome?: string | null; centro_custo_nome?: string | null; descricao: string; contraparte_nome: string | null; data: string; origem: string; origem_uuid: UUID; tipo_evento: string; natureza: NaturezaFluxoCaixa | null; afeta_saldo: boolean; valor: Money; saldo: Money; documento: string; status: string }
 export interface EventoProjecaoCaixa {
   origem: string; origem_uuid: UUID; tipo_evento: string; natureza: NaturezaFluxoCaixa | null;
   previsto: boolean; vencido_anterior: boolean; data: string; vencimento: string | null;

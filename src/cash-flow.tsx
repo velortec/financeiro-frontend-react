@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { cashExportAvailable, createCashExportSession, prepareCashExport } from './cash-export-model';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Guard, PageHeader } from './components';
 import { useFinanceiro } from './context';
@@ -12,7 +13,7 @@ import type { ContaPagar, ContaReceber, FluxoCaixa, LinhaFluxoCaixa, Pagamento, 
 type Origin = {kind: 'payable'; account: ContaPagar} | {kind: 'receivable'; account: ContaReceber};
 
 function CashReport({filters}: {filters: AnalyticFilters}) {
-  const { can, path, http } = useFinanceiro();
+  const { can, path, http, permissions: grantedPermissions } = useFinanceiro();
   const navigate = useNavigate();
   const projected = filters.incluir_projecoes === 'true';
   const authorized = can(permissions.cashFlow) && (!projected || canProjectCash(can(permissions.cashFlow), can(permissions.overview)));
@@ -21,6 +22,46 @@ function CashReport({filters}: {filters: AnalyticFilters}) {
   const [movement, setMovement] = useState<Origin | null>(null);
   const [actionError, setActionError] = useState('');
   const navigation = useCurrentNavigation(JSON.stringify(filters));
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [session] = useState(createCashExportSession);
+  const mounted = useRef(false);
+  const revision = useRef(0);
+  const exportContext = JSON.stringify([filters, [...grantedPermissions].sort()]);
+  const exportReady = cashExportAvailable({
+    appliedContext: exportContext, responseContext: query.data ? exportContext : undefined,
+    cashAllowed: can(permissions.cashFlow), summaryAllowed: can(permissions.overview), projected,
+    report: query.data, fetching: query.isFetching, placeholder: query.isPlaceholderData, error: query.isError,
+  });
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useLayoutEffect(() => {
+    session.update(exportReady ? exportContext : null);
+    return () => { revision.current++; session.update(null); };
+  }, [session, exportReady, exportContext, query.data]);
+
+  async function exportReport() {
+    if (!exportReady || !query.data) return;
+    const started = revision.current;
+    let began = false;
+    try {
+      await session.run(exportContext, async () => {
+        began = true;
+        setExporting(true);
+        setExportError('');
+        const prepared = prepareCashExport(query.data!, filters);
+        const writer = await import('./cash-export-xlsx');
+        return { blob: await writer.generateCashWorkbook(prepared), filename: prepared.filename, download: writer.downloadCashWorkbook };
+      }, result => result.download(result.blob, result.filename));
+    } catch {
+      if (mounted.current && revision.current === started) setExportError('Não foi possível gerar a planilha. Tente novamente.');
+    } finally {
+      if (began && mounted.current) setExporting(false);
+    }
+  }
+
 
   async function openOrigin(row: Pick<LinhaFluxoCaixa, 'origem' | 'origem_uuid'>, register: boolean) {
     const isCurrent = navigation.start();
@@ -69,6 +110,8 @@ function CashReport({filters}: {filters: AnalyticFilters}) {
   if (!authorized) return <p className="fin-state fin-error" role="alert">Seu perfil não permite consultar esta modalidade. Aplique a modalidade realizada.</p>;
   return <>
     <AnalyticQueryState loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>{report && <section className="fin-card">
+      {exportReady && <div className="fin-actions"><button type="button" disabled={exporting} onClick={() => void exportReport()}>{exporting ? 'Gerando planilha…' : 'Exportar para Excel'}</button></div>}
+      {exportError && <p role="alert" className="fin-error">{exportError}</p>}
       <h2>Caixa realizado</h2>
       <Indicators items={[
         ['Saldo inicial efetivado', report.saldo_inicial], ['Entradas realizadas', report.total_entradas],
@@ -84,7 +127,7 @@ function CashReport({filters}: {filters: AnalyticFilters}) {
           ['Entradas previstas', report.projecao.entradas_previstas], ['Saídas previstas', report.projecao.saidas_previstas],
           ['Saldo final projetado', report.projecao.saldo_final_projetado],
         ]}/>
-        {report.projecao.eventos.length ? <table className="fin-table fin-cash-flow-table">
+        {report.projecao.eventos.length ? <div className="fin-table-scroll" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal"><table className="fin-table fin-cash-flow-table">
           <thead><tr><th>Data financeira</th><th>Evento e origem</th><th>Natureza</th><th>Valor</th><th>Efeito no saldo</th><th>Saldo acumulado</th><th>Ações</th></tr></thead>
           <tbody>{report.projecao.eventos.map(row => {
             const target = row.previsto ? obligationOrigin(row.origem, row.origem_uuid, can(permissions.payable.read), can(permissions.receivable.read)) : null;
@@ -99,9 +142,9 @@ function CashReport({filters}: {filters: AnalyticFilters}) {
               <td>{row.previsto ? null : actions(row)}</td>
             </tr>;
           })}</tbody>
-        </table> : <p className="fin-state">Nenhum evento realizado ou previsto para os filtros aplicados.</p>}
+        </table></div> : <p className="fin-state">Nenhum evento realizado ou previsto para os filtros aplicados.</p>}
       </> : <p className="fin-state fin-error" role="alert">O serviço não devolveu a projeção solicitada.</p>) : !report.linhas.length ? <p className="fin-state">Nenhuma movimentação realizada nos filtros aplicados.</p> :
-        <table className="fin-table fin-cash-flow-table"><thead><tr><th>Data financeira</th><th>Movimentação</th><th>Natureza e origem</th>
+        <div className="fin-table-scroll" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal"><table className="fin-table fin-cash-flow-table"><thead><tr><th>Data financeira</th><th>Movimentação</th><th>Natureza e origem</th>
           <th className="fin-money">Valor</th><th className="fin-money">Saldo após o evento</th><th>Ações</th></tr></thead>
           <tbody>{report.linhas.map((row, index) => {
             const direction = cashFlowDirection(row);
@@ -115,7 +158,7 @@ function CashReport({filters}: {filters: AnalyticFilters}) {
               <td>{actions(row)}</td>
             </tr>;
           })}</tbody>
-        </table>}
+        </table></div>}
     </section>}</AnalyticQueryState>
     {movement && <PaymentForm kind={movement.kind} account={movement.account} onClose={() => {setMovement(null); void query.refetch();}}/>}
   </>;

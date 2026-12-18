@@ -39,7 +39,7 @@ function Evolution({shared}: {shared: AnalyticFilters}) {
     </select></label>
     <AnalyticQueryState loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>{query.data && (
       !query.data.itens.length ? <p className="fin-state">Nenhum período retornado para estes filtros.</p> :
-        <table className="fin-table"><thead><tr><th>Período</th><th className="fin-money">Receitas realizadas</th>
+        <div className="fin-table-scroll" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal"><table className="fin-table"><thead><tr><th>Período</th><th className="fin-money">Receitas realizadas</th>
           <th className="fin-money">Despesas realizadas</th><th className="fin-money">Saldo realizado</th>
           <th className="fin-money">Receitas previstas</th><th className="fin-money">Despesas previstas</th>
           <th className="fin-money">Saldo previsto</th></tr></thead>
@@ -48,7 +48,7 @@ function Evolution({shared}: {shared: AnalyticFilters}) {
             {[item.receitas_realizadas, item.despesas_realizadas, item.saldo_realizado, item.receitas_previstas, item.despesas_previstas, item.saldo_previsto]
               .map((value, index) => <td key={index} className="fin-money"><MoneyText value={value}/></td>)}
           </tr>)}</tbody>
-        </table>
+        </table></div>
     )}</AnalyticQueryState>
   </section>;
 }
